@@ -42,7 +42,7 @@ Prebuilt packages are published on the
 sudo apt install cmake ninja-build build-essential \
   libsdl2-dev libsdl2-image-dev libsdl2-ttf-dev \
   libflac-dev libmpg123-dev libpng-dev zlib1g-dev \
-  libserialport-dev libportmidi-dev libenet-dev libmpeg2-dev libzstd-dev
+  libserialport-dev libportmidi-dev libenet-dev libmpeg2-4-dev libzstd-dev
 ```
 
 ### macOS

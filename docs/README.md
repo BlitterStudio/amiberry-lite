@@ -1,44 +1,66 @@
-# Optimized Amiga emulator for multiple platforms
+# Amiberry-Lite
 
+[![C/C++ CI](https://github.com/BlitterStudio/amiberry-lite/actions/workflows/c-cpp.yml/badge.svg)](https://github.com/BlitterStudio/amiberry-lite/actions/workflows/c-cpp.yml)
+[![Development Builds](https://img.shields.io/badge/Dev%20Builds-nightly.link-orange)](https://nightly.link/BlitterStudio/amiberry-lite/workflows/c-cpp.yml/master)
+[![Discord](https://img.shields.io/badge/Discord-Chat-5865F2?logo=discord&logoColor=white)](https://discord.gg/wWndKTGpGV)
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/X8X4FHDY4)
 
 <a rel="me" href="https://mastodon.social/@midwan">Follow me on Mastodon!</a>
 
-[![C/C++ CI](https://github.com/BlitterStudio/amiberry-lite/actions/workflows/c-cpp.yml/badge.svg)](https://github.com/BlitterStudio/amiberry/actions/workflows/c-cpp.yml)
+<img src="resources/icon.png" width="128" alt="Amiberry-Lite">
 
-[![Discord](https://img.shields.io/badge/My-Discord-%235865F2.svg)](https://discord.gg/wWndKTGpGV)
+**Optimized Amiga emulator for Linux and macOS.**
 
-![Amiberry logo](https://i2.wp.com/blitterstudio.com/wp-content/uploads/2020/01/Logo-v3-1.png?resize=768%2C543&ssl=1)
-
-Amiberry-Lite is an optimized Amiga emulator for ARM (32bit and 64bit) and RISC-V platforms.
-
-The core emulation comes from [WinUAE](https://www.winuae.net), and even the main GUI is designed to look similar to that.
-It includes JIT for ARM support, to get high-performance results on CPU-intensive emulated environments, like desktop applications. On top of that, there are some unique features developed specifically for Amiberry, such as the WHDLoad booter, support for RetroArch controller mapping, and several more.
-
-There are currently two Amiberry editions available: **Amiberry and Amiberry-Lite** - [see here](https://github.com/BlitterStudio/amiberry/wiki/First-Installation) to see which is the best pick for your needs.
+Amiberry-Lite runs the Amiga range from the A1000 to the A4000T, including the
+CDTV and CD32, on ARM, ARM64, x86-64 and RISC-V hardware. It is the leaner
+sibling of [Amiberry](https://github.com/BlitterStudio/amiberry), built on an
+older WinUAE core: faster on low-end hardware, with fewer features and lower
+compatibility with demanding software. The
+[README](../README.md) describes the features and the difference between the
+two editions.
 
 ## Getting Amiberry-Lite
 
 ### Linux
 
-Amiberry-Lite is available as a DEB package for ARM32 and ARM64 (aarch64) Linux platforms. You can download the latest version from the [Releases](https://github.com/BlitterStudio/amiberry-lite/releases) area.
-Users of macOS and x86_64 Linux are better off using the full [Amiberry](https://github.com/BlitterStudio/amiberry) version, instead.
+The [Releases](https://github.com/BlitterStudio/amiberry-lite/releases) page
+has `.deb` packages for Debian bullseye, bookworm and trixie on amd64, arm64
+and armhf. Debian-based systems such as Raspberry Pi OS can use them too. Each
+download is a zip holding one package:
 
-For DEB packages:
+```bash
+unzip amiberry-lite-v<version>-debian-<release>-<arch>.zip
+sudo apt install ./amiberry-lite_*.deb
+```
 
-      sudo apt update && sudo apt install ./amiberry-lite_5.8.0_arm64.deb
+Some distributions ship an Amiberry package of their own. Follow their
+instructions, and ask their maintainers for support with those packages.
 
-Or just use the graphical front-end your distro provides (double-clicking on the DEB package should do that)
+### macOS
 
-### Distro package management
+The Releases page has a universal DMG for Apple Silicon and Intel Macs. Open
+it and drag `Amiberry-Lite` to the Applications folder.
 
-Some distros (like AmiKit, RetroPie, DietPi, Pimiga and others) already include Amiberry either pre-installed, or through their package management systems. Please follow the methods provided in those distros for a smoother experience, and refer to their owners for support during this process.
+## Documentation
+
+- [README](../README.md): downloads, getting started, building from source and
+  the command line
+- `amiberry-lite --help`, or `man amiberry-lite` on Linux: every command-line
+  option
+- [Amiberry wiki](https://github.com/BlitterStudio/amiberry/wiki): the full
+  emulator's documentation. Its pages on topics both editions share apply to
+  Amiberry-Lite too, such as
+  [Kickstart ROMs](https://github.com/BlitterStudio/amiberry/wiki/Kickstart-ROMs-%28BIOS%29)
+  and [WHDLoad auto-booting](https://github.com/BlitterStudio/amiberry/wiki/WHDLoad-Auto-booting).
+  Its GUI, command-line and build pages describe features Amiberry-Lite does
+  not have.
+- [Issue tracker](https://github.com/BlitterStudio/amiberry-lite/issues): bug
+  reports and feature requests
 
 ## Compile from source
 
-Alternatively, you can [compile the latest version of Amiberry from source](https://github.com/BlitterStudio/amiberry/wiki/Compile-from-source).
-
-For more documentation subjects, please check the [Wiki page](https://github.com/BlitterStudio/amiberry/wiki)
+The dependencies and build commands for Linux and macOS are in the README's
+[Building from Source](../README.md#building-from-source) section.
 
 ### Supported by
 

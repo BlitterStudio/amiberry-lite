@@ -2,9 +2,9 @@
 <component type="desktop-application">
   <id>amiberry-lite</id>
   <launchable type="desktop-id">Amiberry-Lite.desktop</launchable>
-  <name>Amiberry</name>
+  <name>Amiberry-Lite</name>
   <developer_name>BlitterStudio</developer_name>
-  <summary>A multi-platform Amiga emulator</summary>
+  <summary>Optimized Amiga emulator</summary>
 
   <metadata_license>FSFAP</metadata_license>
   <content_rating type="oars-1.1" />
@@ -25,9 +25,10 @@
   </supports>
 
   <description>
-    <p>Amiberry-Lite is an optimized multi-platform Amiga emulator (ARM, ARM64, x86-64 and RISC-V).</p>
-    <p>It is based on the latest WinUAE, with several unique features on top of it,
-    like a WHDLoad booter, custom controls, Host-Run functionality and more.</p>
+    <p>Amiberry-Lite is an optimized Amiga emulator for Linux and macOS, running on ARM, ARM64, x86-64 and RISC-V hardware.</p>
+    <p>It is the leaner sibling of Amiberry, built on an older WinUAE core. It emulates the Amiga models
+    from the A1000 to the A4000T, the CDTV and the CD32, and includes a WHDLoad booter, RetroArch-compatible
+    controller support, custom controls and an on-screen keyboard.</p>
   </description>
   <screenshots>
     <screenshot type="default">

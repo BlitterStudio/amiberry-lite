@@ -1,6 +1,5 @@
-Optimized Amiga emulator for various ARM, ARM64, AMD64 and RISC-V platforms.
-Amiberry is an optimized Amiga emulator for various platforms. It is based on
-the latest WinUAE and supports various Amiga models, including the A4000T,
-A4000D, A1200, A3000 and A600. Additionally, it includes several unique
-features, such as support for WHDLoad titles, RetroArch integration, custom
-Controller Mappings and more.
+Optimized Amiga emulator for ARM, ARM64, x86-64 and RISC-V platforms.
+Amiberry-Lite is the leaner sibling of Amiberry, built on an older WinUAE core.
+It emulates the Amiga models from the A1000 to the A4000T, the CDTV and the
+CD32, and includes a WHDLoad booter, RetroArch-compatible controller support,
+custom controls and an on-screen keyboard.

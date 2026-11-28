@@ -7,9 +7,9 @@
 
 **Optimized Amiga emulator for Linux and macOS.**
 
-Built on the WinUAE emulation core, Amiberry-Lite runs the full Amiga range —
-from the A500 to the A4000 — on ARM, ARM64, x86-64 and RISC-V hardware, from a
-Raspberry Pi to a desktop workstation.
+Built on the WinUAE emulation core, Amiberry-Lite runs the Amiga range from the
+A1000 to the A4000T, including the CDTV and CD32, on ARM, ARM64, x86-64 and
+RISC-V hardware, from a Raspberry Pi to a desktop workstation.
 
 Amiberry-Lite is the streamlined sibling of [Amiberry](https://github.com/BlitterStudio/amiberry).
 It is based on an older version of the WinUAE core and has fewer features than
@@ -21,18 +21,43 @@ ImGui GUI, use [Amiberry](https://github.com/BlitterStudio/amiberry) instead.
 ## Features
 
 - **Amiga compatibility** — Built on the WinUAE core: OCS/ECS/AGA chipsets, expanded memory, Picasso96 RTG
+- **JIT compiler** — Recompiles the emulated CPU's code on the fly on ARM and ARM64 hosts, for CPU-intensive software
 - **WHDLoad Support** — Launch WHDLoad titles directly with automatic configuration
 - **Custom Controls** — Per-game input mapping, RetroArch-compatible controller support
 - **Virtual Keyboard** — On-screen keyboard for gamepad-only setups
-- **Multiple disk formats** — ADF, ADZ, DMS, IPF (CAPSImage), RP9 and hard disk images
+- **Multiple disk formats** — ADF, ADZ, DMS, IPF (CAPSImage), RP9 and hard disk images, plus CD images for the CDTV and CD32
+- **Desktop or console** — Runs under X11 and Wayland, or directly in a KMSDRM console such as RetroPie or DietPi
 
 ## Downloads
 
 Prebuilt packages are published on the
 [Releases](https://github.com/BlitterStudio/amiberry-lite/releases) page:
 
-- **Linux**: `.deb` packages (Debian bullseye/bookworm/trixie — amd64, arm64, armhf)
-- **macOS**: DMG for Apple Silicon (arm64)
+- **Linux**: `.deb` packages for Debian bullseye, bookworm and trixie on amd64,
+  arm64 and armhf. Debian-based systems such as Raspberry Pi OS can use them too.
+- **macOS**: a universal DMG for Apple Silicon and Intel Macs.
+
+Each Linux download is a zip holding one `.deb`. Unzip it and install with:
+
+```bash
+sudo apt install ./amiberry-lite_*.deb
+```
+
+Unreleased changes from `master` are available as development builds through
+the **Dev Builds** badge above.
+
+## Getting started
+
+1. **Add the Kickstart ROMs.** Amiberry-Lite needs the Amiga Kickstart ROM
+   files, for example from Cloanto's Amiga Forever. Copy them into the ROMs
+   folder, `~/Amiberry-Lite/roms` by default. The Paths panel shows and changes
+   every folder Amiberry-Lite uses.
+2. **Pick a model and a disk.** In the Quickstart panel choose an Amiga model
+   and a configuration, select a floppy image or a WHDLoad archive, and press
+   **Start**.
+3. **Get the WHDBooter files.** WHDLoad is not bundled. The **Update WHDBooter
+   files** button in the Paths panel downloads it, and the other files the
+   booter needs, from their authors' sites.
 
 ## Building from Source
 
@@ -42,28 +67,64 @@ Prebuilt packages are published on the
 sudo apt install cmake ninja-build build-essential \
   libsdl2-dev libsdl2-image-dev libsdl2-ttf-dev \
   libflac-dev libmpg123-dev libpng-dev zlib1g-dev \
-  libserialport-dev libportmidi-dev libenet-dev libmpeg2-4-dev libzstd-dev
+  libserialport-dev libportmidi-dev libenet-dev libmpeg2-4-dev libzstd-dev \
+  nlohmann-json3-dev
 ```
+
+LibSerialPort, PortMidi, ENet and Zstd are optional: without them
+Amiberry-Lite is built without serial-port, MIDI, network and CHD support.
+Without `nlohmann-json3-dev`, CMake downloads nlohmann/json from GitHub
+instead, which needs `git` and network access.
 
 ### macOS
 
 ```bash
-brew bundle   # uses the Brewfile in this repository
+xcode-select --install   # Xcode Command Line Tools, once
+brew bundle              # installs the formulae listed in the Brewfile
 ```
 
 ### Configure and build
 
 ```bash
+git clone https://github.com/BlitterStudio/amiberry-lite.git
+cd amiberry-lite
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ```
 
+The result is `build/amiberry-lite` on Linux, with its data files next to it
+so that it runs from the build directory, and `build/Amiberry-Lite.app` on
+macOS. To cross-compile for another CPU, pass one of the toolchain files in
+`cmake/` as `CMAKE_TOOLCHAIN_FILE`, as the CI does. Optional features such as
+`USE_DBUS` and `WITH_LTO` are CMake options listed at the top of
+`CMakeLists.txt`.
+
+## Command Line
+
+```bash
+amiberry-lite --model A1200 -G       # start an A1200 with Quickstart defaults, without the GUI
+amiberry-lite -f ~/A500.uae          # open a saved configuration
+amiberry-lite MyGame.lha             # start a WHDLoad game
+```
+
+`amiberry-lite --help` lists every option. The Linux packages also install a
+manual page: `man amiberry-lite`.
+
+## Documentation
+
+The [Amiberry wiki](https://github.com/BlitterStudio/amiberry/wiki) is written
+for the full emulator. Its pages on topics both editions share apply to
+Amiberry-Lite as well, such as
+[Kickstart ROMs](https://github.com/BlitterStudio/amiberry/wiki/Kickstart-ROMs-%28BIOS%29)
+and [WHDLoad auto-booting](https://github.com/BlitterStudio/amiberry/wiki/WHDLoad-Auto-booting).
+Its GUI, command-line and build pages describe features Amiberry-Lite does not
+have.
+
 ## Contributing
 
 Contributions are welcome — bug reports, feature suggestions, and pull requests
-all help make Amiberry-Lite better. See the
-[Amiberry wiki](https://github.com/BlitterStudio/amiberry/wiki) for documentation
-that applies to both projects.
+all help make Amiberry-Lite better. See [CONTRIBUTING.md](.github/CONTRIBUTING.md)
+for how to report a bug or submit a change.
 
 ## Support the Project
 

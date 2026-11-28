@@ -4,7 +4,7 @@
 Name:           amiberry-lite
 Version:        5.9.6
 Release:        1%{?dist}
-Summary:        Optimized Amiga emulator for ARM, ARM64, AMD64 and RISC-V platforms
+Summary:        Optimized Amiga emulator for ARM, ARM64, x86-64 and RISC-V platforms
 
 License:        GPL-3.0-or-later
 URL:            https://amiberry.com
@@ -41,10 +41,10 @@ Requires:       portmidi
 Requires:       enet
 
 %description
-Amiberry-Lite is an optimized Amiga emulator for various platforms.
-It is based on the latest WinUAE and supports various Amiga models, including
-the A4000T, A4000D, A1200, A3000 and A600. Features include support for WHDLoad
-titles, RetroArch integration, custom controller mappings, and more.
+Amiberry-Lite is the leaner sibling of Amiberry, built on an older WinUAE core.
+It emulates the Amiga models from the A1000 to the A4000T, the CDTV and the
+CD32, and includes a WHDLoad booter, RetroArch-compatible controller support,
+custom controls and an on-screen keyboard.
 
 %prep
 %autosetup -n %{name}-%{version}

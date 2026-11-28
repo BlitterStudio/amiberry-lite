@@ -25,7 +25,10 @@ enum
 {
 	DIALOG_WIDTH = 600,
 	DIALOG_HEIGHT = 200,
-	DIALOG_LINE_DISTANCE = 4
+	DIALOG_LINE_DISTANCE = 4,
+	// Top of the buttons in the dialog, and the room they leave below them
+	DIALOG_BUTTON_Y = DIALOG_HEIGHT - 2 * DISTANCE_BORDER - BUTTON_HEIGHT - 10,
+	DIALOG_UNDER_BUTTONS = DIALOG_HEIGHT - DIALOG_BUTTON_Y
 };
 
 static bool dialogResult = false;
@@ -37,7 +40,10 @@ static bool modifier_only_pressed = false;
 static gcn::Window* wndShowMessage;
 static gcn::Button* cmdOK;
 static gcn::Button* cmdCancel;
-// The three text lines of the dialog
+// The three text lines of the dialog, in a scroll area for text that is
+// taller than the room the dialog has for it
+static gcn::ScrollArea* scrText;
+static gcn::Container* textLines;
 static gcn::TextBox* txtLine1;
 static gcn::TextBox* txtLine2;
 static gcn::TextBox* txtLine3;
@@ -205,6 +211,8 @@ static void InitShowMessage()
 
 	showMessageActionListener = new ShowMessageActionListener();
 
+	textLines = new gcn::Container();
+	textLines->setOpaque(false);
 	for (const auto& text : { &txtLine1, &txtLine2, &txtLine3 })
 	{
 		*text = new gcn::TextBox("");
@@ -212,9 +220,17 @@ static void InitShowMessage()
 		(*text)->setForegroundColor(gui_foreground_color);
 		(*text)->setEditable(false);
 		(*text)->setFrameSize(0);
+		textLines->add(*text);
 	}
 	txtLine2->setFocusable(false);
 	txtLine3->setFocusable(false);
+
+	// The lines are wrapped to the width, so only a vertical scrollbar can be needed
+	scrText = new gcn::ScrollArea(textLines, gcn::ScrollArea::ShowNever, gcn::ScrollArea::ShowAuto);
+	scrText->setFrameSize(0);
+	scrText->setOpaque(false);
+	scrText->setBaseColor(gui_base_color);
+	scrText->setForegroundColor(gui_foreground_color);
 
 	cmdOK = new gcn::Button("Ok");
 	cmdOK->setSize(BUTTON_WIDTH, BUTTON_HEIGHT);
@@ -228,9 +244,7 @@ static void InitShowMessage()
 	cmdCancel->setForegroundColor(gui_foreground_color);
 	cmdCancel->addActionListener(showMessageActionListener);
 
-	wndShowMessage->add(txtLine1, DISTANCE_BORDER, DISTANCE_BORDER);
-	wndShowMessage->add(txtLine2, DISTANCE_BORDER, DISTANCE_BORDER);
-	wndShowMessage->add(txtLine3, DISTANCE_BORDER, DISTANCE_BORDER);
+	wndShowMessage->add(scrText, DISTANCE_BORDER, DISTANCE_BORDER);
 	wndShowMessage->add(cmdOK);
 	wndShowMessage->add(cmdCancel);
 
@@ -285,24 +299,43 @@ static std::string wrap_text(const std::string& text, const gcn::Font* font, int
 	return wrapped;
 }
 
-// Wraps the text lines to the dialog's width and sizes the dialog to them:
-// it has room for one row per line and grows with every further row.
+// Wraps the text lines to the dialog's width and sizes the dialog to them.
+// The dialog keeps its size while the text ends above the buttons and grows
+// with the text after that, at most to the height of the GUI. Text that is
+// taller still scrolls under the dialog's title.
 static void LayoutShowMessage()
 {
 	const int text_width = DIALOG_WIDTH - 2 * DISTANCE_BORDER;
-	for (auto* text : { txtLine1, txtLine2, txtLine3 })
-		text->setText(wrap_text(text->getText(), text->getFont(), text_width));
+	// Text height that grows the dialog to the full height of the GUI
+	const int max_text_height = GUI_HEIGHT - 2 * DISTANCE_BORDER - DIALOG_UNDER_BUTTONS
+		- DISTANCE_NEXT_Y - DISTANCE_BORDER;
 
-	txtLine2->setPosition(DISTANCE_BORDER, DISTANCE_BORDER + txtLine1->getHeight() + DIALOG_LINE_DISTANCE);
-	txtLine3->setPosition(DISTANCE_BORDER, txtLine2->getY() + txtLine2->getHeight() + DIALOG_LINE_DISTANCE);
+	int wrap_width = text_width;
+	int text_height;
+	for (;;)
+	{
+		for (auto* text : { txtLine1, txtLine2, txtLine3 })
+			text->setText(wrap_text(text->getText(), text->getFont(), wrap_width));
+		txtLine2->setPosition(0, txtLine1->getHeight() + DIALOG_LINE_DISTANCE);
+		txtLine3->setPosition(0, txtLine2->getY() + txtLine2->getHeight() + DIALOG_LINE_DISTANCE);
+		text_height = txtLine3->getY() + txtLine3->getHeight();
 
-	const auto rows = txtLine1->getNumberOfRows() + txtLine2->getNumberOfRows() + txtLine3->getNumberOfRows();
-	const auto grow = std::max(0, static_cast<int>(rows) - 3) * txtLine1->getFont()->getHeight();
-	const auto button_y = DIALOG_HEIGHT - 2 * DISTANCE_BORDER - BUTTON_HEIGHT - 10 + grow;
+		// The vertical scrollbar takes its width from the text
+		if (text_height <= max_text_height || wrap_width < text_width)
+			break;
+		wrap_width = text_width - scrText->getScrollbarWidth();
+	}
+	const auto text_area_height = std::min(text_height, max_text_height);
+	textLines->setSize(text_width, text_height);
+	scrText->setSize(text_width, text_area_height);
+	scrText->setVerticalScrollAmount(0);
+
+	const auto button_y = std::max<int>(DIALOG_BUTTON_Y, DISTANCE_BORDER + text_area_height + DISTANCE_NEXT_Y);
 	cmdOK->setPosition(DIALOG_WIDTH - DISTANCE_BORDER - 2 * BUTTON_WIDTH - DISTANCE_NEXT_X, button_y);
 	cmdCancel->setPosition(DIALOG_WIDTH - DISTANCE_BORDER - BUTTON_WIDTH, button_y);
-	wndShowMessage->setSize(DIALOG_WIDTH, DIALOG_HEIGHT + grow);
-	wndShowMessage->setPosition((GUI_WIDTH - DIALOG_WIDTH) / 2, (GUI_HEIGHT - DIALOG_HEIGHT - grow) / 2);
+	const auto height = button_y + DIALOG_UNDER_BUTTONS;
+	wndShowMessage->setSize(DIALOG_WIDTH, height);
+	wndShowMessage->setPosition((GUI_WIDTH - DIALOG_WIDTH) / 2, (GUI_HEIGHT - height) / 2);
 }
 
 static void ExitShowMessage()
@@ -315,6 +348,8 @@ static void ExitShowMessage()
 	delete txtLine1;
 	delete txtLine2;
 	delete txtLine3;
+	delete scrText;
+	delete textLines;
 	delete cmdOK;
 	delete cmdCancel;
 
@@ -624,7 +659,10 @@ static void ShowMessageLoop()
 			break;
 
 		case SDL_MOUSEWHEEL:
-			got_event = handle_mousewheel(event);
+			got_event = true;
+			// libguisan hands the wheel to the widget at (0, 0), so the scroll
+			// area never sees it: scroll the text here
+			scrText->setVerticalScrollAmount(scrText->getVerticalScrollAmount() - event.wheel.y * scrText->getHeight() / 8);
 			break;
 
 		default:

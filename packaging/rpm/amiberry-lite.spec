@@ -2,7 +2,7 @@
 %global debug_package %{nil}
 
 Name:           amiberry-lite
-Version:        5.9.6
+Version:        5.9.7
 Release:        1%{?dist}
 Summary:        Optimized Amiga emulator for ARM, ARM64, x86-64 and RISC-V platforms
 
@@ -86,6 +86,9 @@ fi
 %{_mandir}/man1/amiberry-lite.1.gz
 
 %changelog
+* Sat Nov 28 2026 Dimitris Panokostas <midwan@gmail.com> - 5.9.7-1
+- Update to 5.9.7
+
 * Tue Oct 27 2026 Dimitris Panokostas <midwan@gmail.com> - 5.9.6-1
 - Update to 5.9.6
 

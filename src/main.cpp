@@ -845,7 +845,7 @@ void usage()
 		'\n';
 	std::cout << " -w <value>                 CPU emulation speed. Possible values: 0 (Cycle Exact), -1 (Max)." << '\n';
 	std::cout << " -G                         Don't show the GUI, start emulation directly." << '\n';
-	std::cout << " -n                         Enable Immediate Blits. Only available when illegal memory is not enabled." <<
+	std::cout << " -n i                       Enable Immediate Blits. Only available when illegal memory is not enabled." <<
 		'\n';
 	std::cout << " -v <value>                 Set Chipset. Possible values: 0 (OCS), 1 (ECS Agnus), 2 (ECS Denise), 3 (Full ECS), 4 (AGA)." <<
 		'\n';
@@ -855,13 +855,6 @@ void usage()
 	std::cout << " -F <value>                 Fastmem size, value in 1MB blocks, i.e. 2=2MB." << '\n';
 	std::cout << " -b <value>                 Bogomem size, value in 256KB blocks, i.e. 2=512KB." << '\n';
 	std::cout << " -c <value>                 Size of chip memory (in number of 512 KBytes chunks)." << '\n';
-	std::cout << " -I <value>                 Set keyboard layout language. Possible values: de, dk, us, se, fr, it, es." <<
-		'\n';
-	std::cout << " -O <value>                 Set graphics specs." << '\n';
-	std::cout << " -H <value>                 Color mode." << '\n';
-	std::cout << " -o <amiberry cnf>=<value>  Set Amiberry configuration parameter with value." << '\n';
-	std::cout << "                            See: https://github.com/BlitterStudio/amiberry/wiki/Amiberry.conf-options" <<
-		'\n';
 	std::cout << "\nExample 1:" << '\n';
 	std::cout << "amiberry --model A1200 -G" << '\n';
 	std::cout << "This will use the A1200 default settings as found in the QuickStart panel." << '\n';

@@ -1,6 +1,7 @@
 #include <cstdio>
 #include <cstring>
 #include <cstdlib>
+#include <algorithm>
 #include <iostream>
 
 #include <guisan.hpp>
@@ -23,7 +24,11 @@
 enum
 {
 	DIALOG_WIDTH = 600,
-	DIALOG_HEIGHT = 200
+	DIALOG_HEIGHT = 200,
+	DIALOG_LINE_DISTANCE = 4,
+	// Top of the buttons in the dialog, and the room they leave below them
+	DIALOG_BUTTON_Y = DIALOG_HEIGHT - 2 * DISTANCE_BORDER - BUTTON_HEIGHT - 10,
+	DIALOG_UNDER_BUTTONS = DIALOG_HEIGHT - DIALOG_BUTTON_Y
 };
 
 static bool dialogResult = false;
@@ -35,9 +40,13 @@ static bool modifier_only_pressed = false;
 static gcn::Window* wndShowMessage;
 static gcn::Button* cmdOK;
 static gcn::Button* cmdCancel;
-static gcn::TextBox* txtMessageText;
-static gcn::Label* lblText1;
-static gcn::Label* lblText2;
+// The three text lines of the dialog, in a scroll area for text that is
+// taller than the room the dialog has for it
+static gcn::ScrollArea* scrText;
+static gcn::Container* textLines;
+static gcn::TextBox* txtLine1;
+static gcn::TextBox* txtLine2;
+static gcn::TextBox* txtLine3;
 
 class ShowMessageActionListener : public gcn::ActionListener
 {
@@ -54,7 +63,7 @@ public:
 
 static ShowMessageActionListener* showMessageActionListener;
 
-static void InitShowMessage(const std::string& message)
+static void InitShowMessage()
 {
 	AmigaMonitor* mon = &AMonitors[0];
 	sdl_video_driver = SDL_GetCurrentVideoDriver();
@@ -202,35 +211,40 @@ static void InitShowMessage(const std::string& message)
 
 	showMessageActionListener = new ShowMessageActionListener();
 
-	txtMessageText = new gcn::TextBox(message);
-	txtMessageText->setBackgroundColor(gui_base_color);
-	txtMessageText->setForegroundColor(gui_foreground_color);
-	txtMessageText->setEditable(false);
-	txtMessageText->setFrameSize(0);
-	lblText1 = new gcn::Label("");
-	lblText1->setSize(DIALOG_WIDTH - 2 * DISTANCE_BORDER, LABEL_HEIGHT);
-	lblText2 = new gcn::Label("");
-	lblText2->setSize(DIALOG_WIDTH - 2 * DISTANCE_BORDER, LABEL_HEIGHT);
+	textLines = new gcn::Container();
+	textLines->setOpaque(false);
+	for (const auto& text : { &txtLine1, &txtLine2, &txtLine3 })
+	{
+		*text = new gcn::TextBox("");
+		(*text)->setBackgroundColor(gui_base_color);
+		(*text)->setForegroundColor(gui_foreground_color);
+		(*text)->setEditable(false);
+		(*text)->setFrameSize(0);
+		textLines->add(*text);
+	}
+	txtLine2->setFocusable(false);
+	txtLine3->setFocusable(false);
+
+	// The lines are wrapped to the width, so only a vertical scrollbar can be needed
+	scrText = new gcn::ScrollArea(textLines, gcn::ScrollArea::ShowNever, gcn::ScrollArea::ShowAuto);
+	scrText->setFrameSize(0);
+	scrText->setOpaque(false);
+	scrText->setBaseColor(gui_base_color);
+	scrText->setForegroundColor(gui_foreground_color);
 
 	cmdOK = new gcn::Button("Ok");
 	cmdOK->setSize(BUTTON_WIDTH, BUTTON_HEIGHT);
-	cmdOK->setPosition(DIALOG_WIDTH - DISTANCE_BORDER - 2 * BUTTON_WIDTH - DISTANCE_NEXT_X,
-	                   DIALOG_HEIGHT - 2 * DISTANCE_BORDER - BUTTON_HEIGHT - 10);
 	cmdOK->setBaseColor(gui_base_color);
 	cmdOK->setForegroundColor(gui_foreground_color);
 	cmdOK->addActionListener(showMessageActionListener);
 
 	cmdCancel = new gcn::Button("Cancel");
 	cmdCancel->setSize(BUTTON_WIDTH, BUTTON_HEIGHT);
-	cmdCancel->setPosition(DIALOG_WIDTH - DISTANCE_BORDER - BUTTON_WIDTH,
-	                       DIALOG_HEIGHT - 2 * DISTANCE_BORDER - BUTTON_HEIGHT - 10);
 	cmdCancel->setBaseColor(gui_base_color);
 	cmdCancel->setForegroundColor(gui_foreground_color);
 	cmdCancel->addActionListener(showMessageActionListener);
 
-	wndShowMessage->add(txtMessageText, DISTANCE_BORDER, DISTANCE_BORDER);
-	wndShowMessage->add(lblText1, DISTANCE_BORDER, DISTANCE_BORDER + txtMessageText->getHeight() + 4);
-	wndShowMessage->add(lblText2, DISTANCE_BORDER, lblText1->getY() + lblText1->getHeight() + 4);
+	wndShowMessage->add(scrText, DISTANCE_BORDER, DISTANCE_BORDER);
 	wndShowMessage->add(cmdOK);
 	wndShowMessage->add(cmdCancel);
 
@@ -241,6 +255,89 @@ static void InitShowMessage(const std::string& message)
 	cmdOK->requestFocus();
 }
 
+// gcn::TextBox starts a new row at every '\n' but never wraps a long row:
+// break every row that is wider than width at its last space, and cut a
+// single word that is too wide.
+static std::string wrap_text(const std::string& text, const gcn::Font* font, int width)
+{
+	std::string wrapped;
+	size_t pos = 0;
+	while (pos < text.size())
+	{
+		size_t row_end = text.find('\n', pos);
+		if (row_end == std::string::npos)
+			row_end = text.size();
+
+		while (pos < row_end)
+		{
+			// End of the part of the row that fits, and the last space in it
+			size_t end = pos + 1;
+			size_t last_space = pos;
+			while (end < row_end && font->getWidth(text.substr(pos, end + 1 - pos)) <= width)
+			{
+				if (text[end] == ' ')
+					last_space = end;
+				++end;
+			}
+			if (end < row_end && last_space > pos)
+				end = last_space;
+
+			wrapped.append(text, pos, end - pos);
+			pos = end;
+			if (pos < row_end && text[pos] == ' ')
+				++pos;
+			if (pos < row_end)
+				wrapped += '\n';
+		}
+
+		if (pos < text.size())
+		{
+			wrapped += '\n';
+			++pos;
+		}
+	}
+	return wrapped;
+}
+
+// Wraps the text lines to the dialog's width and sizes the dialog to them.
+// The dialog keeps its size while the text ends above the buttons and grows
+// with the text after that, at most to the height of the GUI. Text that is
+// taller still scrolls under the dialog's title.
+static void LayoutShowMessage()
+{
+	const int text_width = DIALOG_WIDTH - 2 * DISTANCE_BORDER;
+	// Text height that grows the dialog to the full height of the GUI
+	const int max_text_height = GUI_HEIGHT - 2 * DISTANCE_BORDER - DIALOG_UNDER_BUTTONS
+		- DISTANCE_NEXT_Y - DISTANCE_BORDER;
+
+	int wrap_width = text_width;
+	int text_height;
+	for (;;)
+	{
+		for (auto* text : { txtLine1, txtLine2, txtLine3 })
+			text->setText(wrap_text(text->getText(), text->getFont(), wrap_width));
+		txtLine2->setPosition(0, txtLine1->getHeight() + DIALOG_LINE_DISTANCE);
+		txtLine3->setPosition(0, txtLine2->getY() + txtLine2->getHeight() + DIALOG_LINE_DISTANCE);
+		text_height = txtLine3->getY() + txtLine3->getHeight();
+
+		// The vertical scrollbar takes its width from the text
+		if (text_height <= max_text_height || wrap_width < text_width)
+			break;
+		wrap_width = text_width - scrText->getScrollbarWidth();
+	}
+	const auto text_area_height = std::min(text_height, max_text_height);
+	textLines->setSize(text_width, text_height);
+	scrText->setSize(text_width, text_area_height);
+	scrText->setVerticalScrollAmount(0);
+
+	const auto button_y = std::max<int>(DIALOG_BUTTON_Y, DISTANCE_BORDER + text_area_height + DISTANCE_NEXT_Y);
+	cmdOK->setPosition(DIALOG_WIDTH - DISTANCE_BORDER - 2 * BUTTON_WIDTH - DISTANCE_NEXT_X, button_y);
+	cmdCancel->setPosition(DIALOG_WIDTH - DISTANCE_BORDER - BUTTON_WIDTH, button_y);
+	const auto height = button_y + DIALOG_UNDER_BUTTONS;
+	wndShowMessage->setSize(DIALOG_WIDTH, height);
+	wndShowMessage->setPosition((GUI_WIDTH - DIALOG_WIDTH) / 2, (GUI_HEIGHT - height) / 2);
+}
+
 static void ExitShowMessage()
 {
 	const AmigaMonitor* mon = &AMonitors[0];
@@ -248,9 +345,11 @@ static void ExitShowMessage()
 	wndShowMessage->releaseModalFocus();
 	gui_top->remove(wndShowMessage);
 
-	delete txtMessageText;
-	delete lblText1;
-	delete lblText2;
+	delete txtLine1;
+	delete txtLine2;
+	delete txtLine3;
+	delete scrText;
+	delete textLines;
 	delete cmdOK;
 	delete cmdCancel;
 
@@ -365,12 +464,9 @@ static bool HandleModifierKey(SDL_Keycode keycode, bool pressed)
 
 static void UpdateHotkeyDisplay()
 {
-	std::string display = BuildCurrentHotkeyDisplay();
-	if (display.empty()) {
-		lblText1->setCaption("Press a key combination...");
-	} else {
-		lblText1->setCaption(display);
-	}
+	const auto display = BuildCurrentHotkeyDisplay();
+	txtLine2->setText(display.empty() ? "Press a key combination..." : display);
+	LayoutShowMessage();
 }
 
 static void ShowMessageWaitInputLoop()
@@ -563,7 +659,10 @@ static void ShowMessageLoop()
 			break;
 
 		case SDL_MOUSEWHEEL:
-			got_event = handle_mousewheel(event);
+			got_event = true;
+			// libguisan hands the wheel to the widget at (0, 0), so the scroll
+			// area never sees it: scroll the text here
+			scrText->setVerticalScrollAmount(scrText->getVerticalScrollAmount() - event.wheel.y * scrText->getHeight() / 8);
 			break;
 
 		default:
@@ -600,12 +699,13 @@ bool ShowMessage(const std::string& title, const std::string& line1, const std::
 	dialogResult = false;
 	dialogFinished = false;
 
-	InitShowMessage(line1);
+	InitShowMessage();
 
 	wndShowMessage->setCaption(title);
-	txtMessageText->setText(line1);
-	lblText1->setCaption(line2);
-	lblText2->setCaption(line3);
+	txtLine1->setText(line1);
+	txtLine2->setText(line2);
+	txtLine3->setText(line3);
+	LayoutShowMessage();
 	cmdOK->setCaption(button1);
 	cmdCancel->setCaption(button2);
 	if (button2.empty())
@@ -642,17 +742,18 @@ amiberry_hotkey ShowMessageForInput(const char* title, const char* line1, const 
 	dialogResult = false;
 	dialogFinished = false;
 
-	InitShowMessage(line1);
+	InitShowMessage();
 
 	wndShowMessage->setCaption(title);
-	txtMessageText->setText(line1);
 	cmdOK->setVisible(false);
 	cmdCancel->setCaption(button1);
 
 	// Initialize hotkey and display
 	ResetHotkey();
-	lblText1->setCaption("Press a key combination...");
-	lblText2->setCaption("(Backspace to clear, Escape to cancel)");
+	txtLine1->setText(line1);
+	txtLine2->setText("Press a key combination...");
+	txtLine3->setText("(Backspace to clear, Escape to cancel)");
+	LayoutShowMessage();
 
 	// Prepare the screen once
 	uae_gui->logic();

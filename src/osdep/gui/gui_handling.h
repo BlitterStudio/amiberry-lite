@@ -343,6 +343,7 @@ void refresh_all_panels();
 void focus_bug_workaround(const gcn::Window* wnd);
 void disable_resume();
 
+// The lines may contain '\n'; every row is wrapped to the dialog's width
 bool ShowMessage(const std::string& title, const std::string& line1, const std::string& line2, const std::string& line3,
                  const std::string& button1, const std::string& button2);
 amiberry_hotkey ShowMessageForInput(const char* title, const char* line1, const char* button1);

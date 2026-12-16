@@ -78,14 +78,16 @@ jobs:
             dpkg --add-architecture ${{ matrix.arch }}
           fi
           apt-get update
-          apt-get install -y --no-install-recommends ca-certificates git build-essential cmake ninja-build file pkgconf ccache zip
+          apt-get install -y --no-install-recommends ca-certificates git cmake ninja-build file pkgconf ccache zip
           if [ -n "${{ matrix.cross }}" ]; then
+            # No native build-essential: its libc6-dev would pin the host's
+            # linux-libc-dev, which must then match the target's version.
             apt-get install -y --no-install-recommends crossbuild-essential-${{ matrix.arch }} \
               $(for p in $PACKAGES; do printf '%s:${{ matrix.arch }} ' "$p"; done)
             # pkg-config must find the target's libraries, not the host's.
             echo "PKG_CONFIG_LIBDIR=/usr/lib/${{ matrix.cross }}/pkgconfig:/usr/share/pkgconfig" >> "$GITHUB_ENV"
           else
-            apt-get install -y --no-install-recommends $PACKAGES
+            apt-get install -y --no-install-recommends build-essential $PACKAGES
           fi
 
       - uses: actions/checkout@v6

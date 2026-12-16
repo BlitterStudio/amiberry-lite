@@ -92,7 +92,7 @@ jobs:
             apt-get install -y --no-install-recommends build-essential $PACKAGES
           fi
 
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Cache ccache
         uses: actions/cache@v5
@@ -156,7 +156,7 @@ jobs:
             artifact_name: amiberry-lite-macOS-arm64-intermediate
     steps:
       - name: Check out repository code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Cache Homebrew
         if: matrix.arch == 'intel'
@@ -217,7 +217,7 @@ jobs:
       contents: read
     steps:
       - name: Check out repository code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Download x86_64 app bundle
         uses: actions/download-artifact@v8
@@ -566,7 +566,7 @@ jobs:
       pull-requests: read
       issues: read
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Create Changelog
         if: github.ref_type == 'tag'
@@ -606,7 +606,7 @@ jobs:
       pull-requests: read
       issues: read
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Create Changelog
         if: github.ref_type == 'tag'

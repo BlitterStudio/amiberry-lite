@@ -94,8 +94,10 @@ cmake --build build
 
 The result is `build/amiberry-lite` on Linux, with its data files next to it
 so that it runs from the build directory, and `build/Amiberry-Lite.app` on
-macOS. To cross-compile for another CPU, pass one of the toolchain files in
-`cmake/` as `CMAKE_TOOLCHAIN_FILE`, as the CI does. Optional features such as
+macOS. To cross-compile for 32-bit Arm (armhf) or arm64, pass
+`cmake/Toolchain-arm-linux-gnueabihf.cmake` or
+`cmake/Toolchain-aarch64-linux-gnu.cmake` as `CMAKE_TOOLCHAIN_FILE`; the CI
+builds the armhf packages this way. Optional features such as
 `USE_DBUS` and `WITH_LTO` are CMake options listed at the top of
 `CMakeLists.txt`.
 

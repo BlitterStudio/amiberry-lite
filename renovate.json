@@ -1,0 +1,33 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "schedule": ["before 6am on monday"],
+  "labels": ["dependencies"],
+  "enabledManagers": ["github-actions", "custom.regex"],
+  "major": {
+    "dependencyDashboardApproval": true
+  },
+  "packageRules": [
+    {
+      "description": "Runner labels and container images in the workflows are the platforms packages are built for, chosen on purpose",
+      "matchManagers": ["github-actions"],
+      "matchDatasources": ["docker", "github-runners"],
+      "enabled": false
+    },
+    {
+      "description": "Minor and patch updates of GitHub Actions in one PR",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "GitHub Actions"
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Libraries fetched from GitHub when the system has none",
+      "managerFilePatterns": ["/^cmake/Dependencies\\.cmake$/"],
+      "matchStrings": ["GIT_REPOSITORY\\s+https://github\\.com/(?<depName>[\\w.-]+/[\\w-]+?)(?:\\.git)?\\s+GIT_TAG\\s+(?<currentValue>\\S+)"],
+      "datasourceTemplate": "github-tags"
+    }
+  ]
+}

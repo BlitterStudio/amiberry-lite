@@ -68,6 +68,12 @@ jobs:
             libenet-dev libpcap-dev libzstd-dev libcurl4-openssl-dev
             nlohmann-json3-dev libdbus-1-dev
         run: |
+          if [ "${{ matrix.codename }}" = bullseye ]; then
+            # Debian 11 is past its LTS end; its packages and final security
+            # updates are on archive.debian.org.
+            printf 'deb http://archive.debian.org/debian %s main\n' bullseye bullseye-updates > /etc/apt/sources.list
+            echo 'deb http://archive.debian.org/debian-security bullseye-security main' >> /etc/apt/sources.list
+          fi
           if [ -n "${{ matrix.cross }}" ]; then
             dpkg --add-architecture ${{ matrix.arch }}
           fi

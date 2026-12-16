@@ -78,7 +78,9 @@ jobs:
             dpkg --add-architecture ${{ matrix.arch }}
           fi
           apt-get update
-          apt-get install -y --no-install-recommends ca-certificates git cmake ninja-build file pkgconf ccache zip
+          # dpkg-dev provides dpkg-shlibdeps, which CPack uses for the versioned
+          # library dependencies; trixie's crossbuild-essential no longer pulls it in.
+          apt-get install -y --no-install-recommends ca-certificates git cmake ninja-build file pkgconf ccache zip dpkg-dev
           if [ -n "${{ matrix.cross }}" ]; then
             # No native build-essential: its libc6-dev would pin the host's
             # linux-libc-dev, which must then match the target's version.
@@ -110,6 +112,9 @@ jobs:
           ccache --show-stats
           cpack -G DEB --config build/CPackConfig.cmake
           dpkg-deb -f amiberry-lite_*.deb Architecture | grep -x "${{ matrix.arch }}"
+          # Versioned dependencies come from dpkg-shlibdeps; without it CPack
+          # silently keeps only the hand-written list.
+          dpkg-deb -f amiberry-lite_*.deb Depends | grep -E "libc6 \(>= "
 
       - name: Upload artifact
         if: always() && github.ref_type != 'tag'

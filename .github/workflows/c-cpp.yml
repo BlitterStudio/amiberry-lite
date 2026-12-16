@@ -35,204 +35,91 @@ permissions:
 
 jobs:
 
-  build-debian-amd64:
-    runs-on: ubuntu-24.04
+  # Official Debian images. amd64 and arm64 build natively; armhf
+  # cross-compiles on amd64, because the arm64 runners cannot run 32-bit Arm
+  # code.
+  build-debian:
+    name: build-debian-${{ matrix.codename }}-${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    container: debian:${{ matrix.codename }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
+        codename: [bullseye, bookworm, trixie]
+        arch: [amd64, arm64, armhf]
         include:
-          - name: bullseye
-            image: midwan/amiberry-debian-x86_64:bullseye
-            artifact_name: amiberry-lite-debian-bullseye-amd64
-            release_name: debian-bullseye-amd64
-          - name: bookworm
-            image: midwan/amiberry-debian-x86_64:bookworm
-            artifact_name: amiberry-lite-debian-bookworm-amd64
-            release_name: debian-bookworm-amd64
-          - name: trixie
-            image: midwan/amiberry-debian-x86_64:trixie
-            artifact_name: amiberry-lite-debian-trixie-amd64
-            release_name: debian-trixie-amd64
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+          - arch: armhf
+            runner: ubuntu-24.04
+            cross: arm-linux-gnueabihf
+            cmake_args: -DCMAKE_TOOLCHAIN_FILE=cmake/Toolchain-arm-linux-gnueabihf.cmake
+    env:
+      CCACHE_DIR: /github/home/.ccache
     steps:
+      - name: Install build dependencies
+        env:
+          PACKAGES: >-
+            libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev libpng-dev libflac-dev
+            libmpg123-dev libmpeg2-4-dev libserialport-dev libportmidi-dev
+            libenet-dev libpcap-dev libzstd-dev libcurl4-openssl-dev
+            nlohmann-json3-dev libdbus-1-dev
+        run: |
+          if [ -n "${{ matrix.cross }}" ]; then
+            dpkg --add-architecture ${{ matrix.arch }}
+          fi
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git build-essential cmake ninja-build file pkgconf ccache zip
+          if [ -n "${{ matrix.cross }}" ]; then
+            apt-get install -y --no-install-recommends crossbuild-essential-${{ matrix.arch }} \
+              $(for p in $PACKAGES; do printf '%s:${{ matrix.arch }} ' "$p"; done)
+            # pkg-config must find the target's libraries, not the host's.
+            echo "PKG_CONFIG_LIBDIR=/usr/lib/${{ matrix.cross }}/pkgconfig:/usr/share/pkgconfig" >> "$GITHUB_ENV"
+          else
+            apt-get install -y --no-install-recommends $PACKAGES
+          fi
+
       - uses: actions/checkout@v6
 
       - name: Cache ccache
         uses: actions/cache@v5
         with:
-          path: ~/.ccache
-          key: ${{ runner.os }}-debian-${{ matrix.name }}-amd64-ccache-${{ github.ref }}-${{ github.sha }}
+          path: /github/home/.ccache
+          key: ${{ runner.os }}-debian-${{ matrix.codename }}-${{ matrix.arch }}-ccache-${{ github.ref }}-${{ github.sha }}
           restore-keys: |
-            ${{ runner.os }}-debian-${{ matrix.name }}-amd64-ccache-${{ github.ref }}-
-            ${{ runner.os }}-debian-${{ matrix.name }}-amd64-ccache-
+            ${{ runner.os }}-debian-${{ matrix.codename }}-${{ matrix.arch }}-ccache-${{ github.ref }}-
+            ${{ runner.os }}-debian-${{ matrix.codename }}-${{ matrix.arch }}-ccache-
 
-      - name: Run the build process with Docker
+      - name: Build the Debian package
         run: |
-          docker run --rm \
-            -v "${{ github.workspace }}:/build" \
-            -v "$HOME/.ccache:/root/.ccache" \
-            -e CCACHE_DIR=/root/.ccache \
-            ${{ matrix.image }} \
-            bash -euo pipefail -c '
-              command -v ccache >/dev/null 2>&1 && command -v file >/dev/null 2>&1 && [ -f /usr/include/nlohmann/json.hpp ] || { apt-get update -qq; apt-get install -y -qq ccache file nlohmann-json3-dev; }
-              ccache --zero-stats >/dev/null || true
-              cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DDISTRO_CODENAME=${{ matrix.name }}
-              cmake --build build -j"$(nproc)"
-              ccache --show-stats || true
-              cpack -G DEB --config build/CPackConfig.cmake
-            '
+          ccache --zero-stats
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DDISTRO_CODENAME=${{ matrix.codename }} \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache ${{ matrix.cmake_args }}
+          cmake --build build -j"$(nproc)"
+          ccache --show-stats
+          cpack -G DEB --config build/CPackConfig.cmake
+          dpkg-deb -f amiberry-lite_*.deb Architecture | grep -x "${{ matrix.arch }}"
 
       - name: Upload artifact
         if: always() && github.ref_type != 'tag'
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.artifact_name }}
+          name: amiberry-lite-debian-${{ matrix.codename }}-${{ matrix.arch }}
           path: "amiberry-lite_*.deb"
           retention-days: 7
 
       - name: ZIP package for release
         if: github.ref_type == 'tag'
-        run: zip -r "amiberry-lite-${{ github.ref_name }}-${{ matrix.release_name }}.zip" amiberry-lite_*.deb
+        run: zip -r "amiberry-lite-${{ github.ref_name }}-debian-${{ matrix.codename }}-${{ matrix.arch }}.zip" amiberry-lite_*.deb
 
       - name: Upload artifact for release
         if: always() && github.ref_type == 'tag'
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.artifact_name }}
-          path: "amiberry-lite-*.zip"
-          retention-days: 7
-
-  build-debian-arm64:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: bullseye
-            image: midwan/amiberry-debian-aarch64:bullseye
-            artifact_name: amiberry-lite-debian-bullseye-arm64
-            release_name: debian-bullseye-arm64
-          - name: bookworm
-            image: midwan/amiberry-debian-aarch64:bookworm
-            artifact_name: amiberry-lite-debian-bookworm-arm64
-            release_name: debian-bookworm-arm64
-          - name: trixie
-            image: midwan/amiberry-debian-aarch64:trixie
-            artifact_name: amiberry-lite-debian-trixie-arm64
-            release_name: debian-trixie-arm64
-    steps:
-      - uses: actions/checkout@v6
-
-      - name: Cache ccache
-        uses: actions/cache@v5
-        with:
-          path: ~/.ccache
-          key: ${{ runner.os }}-debian-${{ matrix.name }}-arm64-ccache-${{ github.ref }}-${{ github.sha }}
-          restore-keys: |
-            ${{ runner.os }}-debian-${{ matrix.name }}-arm64-ccache-${{ github.ref }}-
-            ${{ runner.os }}-debian-${{ matrix.name }}-arm64-ccache-
-
-      - name: Run the build process with Docker
-        run: |
-          docker run --rm \
-            -v "${{ github.workspace }}:/build" \
-            -v "$HOME/.ccache:/root/.ccache" \
-            -e CCACHE_DIR=/root/.ccache \
-            ${{ matrix.image }} \
-            bash -euo pipefail -c '
-              command -v ccache >/dev/null 2>&1 && command -v file >/dev/null 2>&1 && [ -f /usr/include/nlohmann/json.hpp ] || { apt-get update -qq; apt-get install -y -qq ccache file nlohmann-json3-dev; }
-              ccache --zero-stats >/dev/null || true
-              cmake -DCMAKE_TOOLCHAIN_FILE=cmake/Toolchain-aarch64-linux-gnu.cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DDISTRO_CODENAME=${{ matrix.name }}
-              cmake --build build -j"$(nproc)"
-              ccache --show-stats || true
-              cpack -G DEB --config build/CPackConfig.cmake
-            '
-
-      - name: Upload artifact
-        if: always() && github.ref_type != 'tag'
-        uses: actions/upload-artifact@v7
-        with:
-          name: ${{ matrix.artifact_name }}
-          path: "amiberry-lite_*.deb"
-          retention-days: 7
-
-      - name: ZIP package for release
-        if: github.ref_type == 'tag'
-        run: zip -r amiberry-lite-${{ github.ref_name }}-${{ matrix.release_name }}.zip amiberry-lite_*.deb
-
-      - name: Upload artifact for release
-        if: always() && github.ref_type == 'tag'
-        uses: actions/upload-artifact@v7
-        with:
-          name: ${{ matrix.artifact_name }}
-          path: "amiberry-lite-*.zip"
-          retention-days: 7
-
-  build-debian-armhf:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: bullseye
-            image: midwan/amiberry-debian-armhf:bullseye
-            artifact_name: amiberry-lite-debian-bullseye-armhf
-            release_name: debian-bullseye-armhf
-          - name: bookworm
-            image: midwan/amiberry-debian-armhf:bookworm
-            artifact_name: amiberry-lite-debian-bookworm-armhf
-            release_name: debian-bookworm-armhf
-          - name: trixie
-            image: midwan/amiberry-debian-armhf:trixie
-            artifact_name: amiberry-lite-debian-trixie-armhf
-            release_name: debian-trixie-armhf
-    steps:
-      - uses: actions/checkout@v6
-
-      - name: Cache ccache
-        uses: actions/cache@v5
-        with:
-          path: ~/.ccache
-          key: ${{ runner.os }}-debian-${{ matrix.name }}-armhf-ccache-${{ github.ref }}-${{ github.sha }}
-          restore-keys: |
-            ${{ runner.os }}-debian-${{ matrix.name }}-armhf-ccache-${{ github.ref }}-
-            ${{ runner.os }}-debian-${{ matrix.name }}-armhf-ccache-
-
-      - name: Run the build process with Docker
-        run: |
-          docker run --rm \
-            -v "${{ github.workspace }}:/build" \
-            -v "$HOME/.ccache:/root/.ccache" \
-            -e CCACHE_DIR=/root/.ccache \
-            ${{ matrix.image }} \
-            bash -euo pipefail -c '
-              command -v ccache >/dev/null 2>&1 && command -v file >/dev/null 2>&1 && [ -f /usr/include/nlohmann/json.hpp ] || { apt-get update -qq; apt-get install -y -qq ccache file nlohmann-json3-dev; }
-              ccache --zero-stats >/dev/null || true
-              cmake -DCMAKE_TOOLCHAIN_FILE=cmake/Toolchain-arm-linux-gnueabihf.cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DDISTRO_CODENAME=${{ matrix.name }}
-              cmake --build build -j"$(nproc)"
-              ccache --show-stats || true
-              cpack -G DEB --config build/CPackConfig.cmake
-            '
-
-      - name: Upload artifact
-        if: always() && github.ref_type != 'tag'
-        uses: actions/upload-artifact@v7
-        with:
-          name: ${{ matrix.artifact_name }}
-          path: "amiberry-lite_*.deb"
-          retention-days: 7
-
-      - name: ZIP package for release
-        if: github.ref_type == 'tag'
-        run: zip -r amiberry-lite-${{ github.ref_name }}-${{ matrix.release_name }}.zip amiberry-lite_*.deb
-
-      - name: Upload artifact for release
-        if: always() && github.ref_type == 'tag'
-        uses: actions/upload-artifact@v7
-        with:
-          name: ${{ matrix.artifact_name }}
+          name: amiberry-lite-debian-${{ matrix.codename }}-${{ matrix.arch }}
           path: "amiberry-lite-*.zip"
           retention-days: 7
 
@@ -656,7 +543,7 @@ jobs:
           retention-days: 7
 
   create-release:
-    needs: [build-debian-amd64, build-debian-armhf, build-debian-arm64, merge-macOS-universal]
+    needs: [build-debian, merge-macOS-universal]
     runs-on: ubuntu-24.04
     if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
     # Elevated permissions only where needed for creating a release
@@ -696,7 +583,7 @@ jobs:
             artifacts/amiberry-*.zip
 
   create-prerelease:
-    needs: [build-debian-amd64, build-debian-armhf, build-debian-arm64, merge-macOS-universal]
+    needs: [build-debian, merge-macOS-universal]
     runs-on: ubuntu-24.04
     if: github.ref_type == 'tag' && startsWith(github.ref_name, 'preview-v')
     # Elevated permissions only where needed for creating a prerelease

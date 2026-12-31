@@ -59,6 +59,22 @@ the **Dev Builds** badge above.
    files** button in the Paths panel downloads it, and the other files the
    booter needs, from their authors' sites.
 
+Leave **Allow native code** off in the Miscellaneous panel unless you trust
+the guest. Enabling it lets Amiga programs run host commands, open host
+files and change host settings. With it off, `host-disk` can eject a disk
+or select an image from the disk swapper, and `host-config` can read
+settings and change a limited set of emulation options.
+
+Before loading a save state, configure its drives and disk images on the
+host. A state cannot add a host directory or image, or remove the host's
+write protection.
+
+A state finds a configured drive or image by its saved path or, for files in
+the Amiberry-Lite home folder, by its place in that folder, so the folder can
+be moved. Files elsewhere, and states saved by earlier versions, need the same
+full path as before. Media that do not match are not restored: put the files
+back at their old paths, load the state and save it again.
+
 ## Building from Source
 
 ### Linux (Debian/Ubuntu)

@@ -56,6 +56,7 @@
 #include "custom.h"
 #include "newcpu.h"
 #include "savestate.h"
+#include "restore_mount.h"
 #include "uae.h"
 #include "gui.h"
 #include "audio.h"
@@ -223,6 +224,14 @@ void save_path_func (uae_u8 **dstp, const TCHAR *from, int type)
 {
 	save_string_func (dstp, from);
 }
+// Lite's fullpath() always returns an absolute path, even in portable mode,
+// so portable names are relative to the emulator home.
+void save_media_name(uae_u8 **dstp, const TCHAR *path)
+{
+	TCHAR key[MAX_DPATH];
+	save_string_func(dstp, restore_home_key(path, home_dir, key));
+}
+
 void save_path_full_func(uae_u8 **dstp, const TCHAR *spath, int type)
 {
 	TCHAR path[MAX_DPATH];
@@ -230,9 +239,7 @@ void save_path_full_func(uae_u8 **dstp, const TCHAR *spath, int type)
 	_tcscpy(path, spath ? spath : _T(""));
 	fullpath(path, MAX_DPATH, false);
 	save_string_func(dstp, path);
-	_tcscpy(path, spath ? spath : _T(""));
-	fullpath(path, MAX_DPATH, true);
-	save_string_func(dstp, path);
+	save_media_name(dstp, spath ? spath : _T(""));
 }
 
 uae_u32 restore_u32_func (uae_u8 **dstp)
@@ -288,101 +295,28 @@ TCHAR *restore_string_func (uae_u8 **dstp)
 	return s;
 }
 
-static bool state_path_exists(const TCHAR *path, int type)
+// Only rewind packs another drive immediately after this path record.
+const TCHAR *restore_media_key(uae_u8 **cursor, uae_u8 *end)
 {
-	if (type == SAVESTATE_PATH_VDIR)
-		return my_existsdir(path);
-	return my_existsfile2(path);
+	uae_u8 *src = *cursor;
+	if (savestate_state == STATE_REWIND) {
+		restore_u32();
+		for (int i = 0; i < 2; i++)
+			src += uaestrlen(reinterpret_cast<const char*>(src)) + 1;
+		*cursor = src;
+		return nullptr;
+	}
+	*cursor = end;
+	if (src >= *cursor)
+		return nullptr;
+	return restore_record_key({reinterpret_cast<const char*>(src), size_t(*cursor - src)});
 }
 
-static TCHAR *state_resolve_path(TCHAR *s, int type, bool newmode)
+bool savestate_media_matches(const TCHAR *configured, const TCHAR *saved, const TCHAR *relative)
 {
-	TCHAR *newpath;
-	TCHAR tmp[MAX_DPATH], tmp2[MAX_DPATH];
-
-	if (s[0] == 0)
-		return s;
-	if (!newmode && state_path_exists(s, type))
-		return s;
-	if (type == SAVESTATE_PATH_HD)
-		return s;
-	if (newmode) {
-		_tcscpy(tmp, s);
-		fullpath(tmp, sizeof(tmp) / sizeof(TCHAR));
-		if (state_path_exists(tmp, type)) {
-			xfree(s);
-			return my_strdup(tmp);
-		}
-		getfilepart(tmp, sizeof tmp / sizeof(TCHAR), s);
-	} else {
-		getfilepart(tmp, sizeof tmp / sizeof(TCHAR), s);
-		if (state_path_exists(tmp, type)) {
-			xfree(s);
-			return my_strdup(tmp);
-		}
-	}
-	for (int i = 0; i < MAX_PATHS; i++) {
-		newpath = NULL;
-		if (type == SAVESTATE_PATH_FLOPPY)
-			newpath = currprefs.path_floppy.path[i];
-		else if (type == SAVESTATE_PATH_VDIR || type == SAVESTATE_PATH_HDF)
-			newpath = currprefs.path_hardfile.path[i];
-		else if (type == SAVESTATE_PATH_CD)
-			newpath = currprefs.path_cd.path[i];
-		if (newpath == NULL || newpath[0] == 0)
-			break;
-		_tcscpy (tmp2, newpath);
-		fix_trailing (tmp2);
-		_tcscat (tmp2, tmp);
-		fullpath (tmp2, sizeof tmp2 / sizeof (TCHAR));
-		if (state_path_exists(tmp2, type)) {
-			xfree (s);
-			return my_strdup (tmp2);
-		}
-	}
-	getpathpart (tmp2, sizeof tmp2 / sizeof (TCHAR), savestate_fname);
-	_tcscat (tmp2, tmp);
-	if (state_path_exists(tmp2, type)) {
-		xfree (s);
-		return my_strdup (tmp2);
-	}
-	return s;
-}
-
-TCHAR *restore_path_func(uae_u8 **dstp, int type)
-{
-	TCHAR *s = restore_string_func(dstp);
-	return state_resolve_path(s, type, false);
-}
-
-TCHAR *restore_path_full_func(uae_u8 **dstp)
-{
-	int type = restore_u32_func(dstp);
-	TCHAR *a = restore_string_func(dstp);
-	TCHAR *r = restore_string_func(dstp);
-	if (target_isrelativemode()) {
-		xfree(a);
-		return state_resolve_path(r, type, true);
-	} else {
-		TCHAR tmp[MAX_DPATH];
-		_tcscpy(tmp, a);
-		fullpath(tmp, sizeof(tmp) / sizeof(TCHAR));
-		if (state_path_exists(tmp, type)) {
-			xfree(r);
-			xfree(a);
-			return my_strdup(tmp);
-		}
-		_tcscpy(tmp, r);
-		fullpath(tmp, sizeof(tmp) / sizeof(TCHAR));
-		if (state_path_exists(tmp, type)) {
-			xfree(r);
-			xfree(a);
-			return my_strdup(tmp);
-		}
-		xfree(r);
-		return state_resolve_path(a, type, true);
-	}
-	return NULL;
+	TCHAR key[MAX_DPATH];
+	return restore_media_matches(configured, saved, relative,
+		[&key](const TCHAR *path) { return restore_home_key(path, home_dir, key); });
 }
 
 
@@ -603,6 +537,10 @@ void restore_state (const TCHAR *filename)
 	size_t filepos, filesize;
 	int z3num, z2num;
 	bool end_found = false;
+#ifdef FILESYS
+	TCHAR record_root[MAX_DPATH] = {};
+	uae_u8 mount_id[6]; // unit number and device type shared by FSYP and FSYS
+#endif
 
 	chunk = 0;
 	f = zfile_fopen (filename, _T("rb"), ZFD_NORMAL);
@@ -729,13 +667,13 @@ void restore_state (const TCHAR *filename)
 		else if (!_tcscmp (name, _T("DISK")))
 			end = restore_floppy (chunk);
 		else if (!_tcscmp (name, _T("DSK0")))
-			end = restore_disk (0, chunk);
+			end = restore_disk (0, chunk, chunk + totallen);
 		else if (!_tcscmp (name, _T("DSK1")))
-			end = restore_disk (1, chunk);
+			end = restore_disk (1, chunk, chunk + totallen);
 		else if (!_tcscmp (name, _T("DSK2")))
-			end = restore_disk (2, chunk);
+			end = restore_disk (2, chunk, chunk + totallen);
 		else if (!_tcscmp (name, _T("DSK3")))
-			end = restore_disk (3, chunk);
+			end = restore_disk (3, chunk, chunk + totallen);
 		else if (!_tcscmp (name, _T("DSD0")))
 			end = restore_disk2 (0, chunk);
 		else if (!_tcscmp (name, _T("DSD1")))
@@ -763,12 +701,24 @@ void restore_state (const TCHAR *filename)
 			end = restore_hrtmon (chunk);
 #endif
 #ifdef FILESYS
-		else if (!_tcscmp(name, _T("FSYP")))
-			end = restore_filesys_paths(chunk);
-		else if (!_tcscmp(name, _T("FSYS")))
-			end = restore_filesys(chunk);
-		else if (!_tcscmp(name, _T("FSYC")))
+		else if (!_tcscmp(name, _T("FSYP"))) {
+			record_root[0] = 0;
+			if (totallen > 10) {
+				const auto *key = restore_record_key({reinterpret_cast<const char*>(chunk + 10), totallen - 10});
+				if (key && _tcslen(key) < MAX_DPATH) {
+					memcpy(mount_id, chunk + 4, sizeof mount_id);
+					_tcscpy(record_root, key);
+				}
+			}
+			end = chunk + totallen;
+		} else if (!_tcscmp(name, _T("FSYS"))) {
+			const bool paired = record_root[0] && totallen >= 10 && !memcmp(mount_id, chunk + 4, sizeof mount_id);
+			end = restore_filesys(chunk, paired ? record_root : nullptr);
+			record_root[0] = 0;
+		} else if (!_tcscmp(name, _T("FSYC"))) {
+			record_root[0] = 0;
 			end = restore_filesys_common(chunk);
+		}
 #endif
 #ifdef CD32
 		else if (!_tcscmp (name, _T("CD32")))
@@ -801,7 +751,7 @@ void restore_state (const TCHAR *filename)
 		else if (!_tcscmp (name, _T("IDE ")))
 			end = restore_gayle_ide (chunk);
 		else if (!_tcsncmp (name, _T("CDU"), 3))
-			end = restore_cd (name[3] - '0', chunk);
+			end = restore_cd (name[3] - '0', chunk, chunk + totallen);
 		else if (!_tcsncmp(name, _T("ALG "), 4))
 			end = restore_alg(chunk);
 #ifdef A2065
@@ -822,7 +772,7 @@ void restore_state (const TCHAR *filename)
 			end = chunk + len;
 
 		else if (!_tcscmp (name, _T("CONF")))
-			end = restore_configuration (chunk);
+			end = chunk + totallen; // The disk swapper list belongs to the host.
 		else if (!_tcscmp (name, _T("LOG ")))
 			end = restore_log (chunk);
 		else {
@@ -1454,7 +1404,7 @@ void savestate_rewind (void)
 		p = restore_fpu (p);
 #endif
 	for (i = 0; i < 4; i++) {
-		p = restore_disk (i, p);
+		p = restore_disk (i, p, nullptr);
 		if (restore_u32_func (&p))
 			p = restore_disk2 (i, p);
 	}

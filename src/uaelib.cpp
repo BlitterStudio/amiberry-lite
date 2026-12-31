@@ -15,6 +15,7 @@
 #include <string.h>
 
 #include "options.h"
+#include "guest_permissions.h"
 #include "uae.h"
 #include "memory.h"
 #include "newcpu.h"
@@ -195,10 +196,13 @@ static uae_u32 emulib_InsertDisk(TrapContext *ctx, uaecptr name, uae_u32 drive)
 		return 0; /* ENAMETOOLONG */
 
 	s = au (real_name);
-	_tcscpy (changed_prefs.floppyslots[drive].df, s);
+	const bool native = guest_permissions::native_access(currprefs.native_code, changed_prefs.native_code);
+	const bool allowed = guest_permissions::can_insert(s, currprefs.floppyslots[drive].df, currprefs.dfxlist, native);
+	if (allowed)
+		_tcscpy (changed_prefs.floppyslots[drive].df, s);
 	xfree (s);
 
-	return 1;
+	return allowed;
 }
 
 /*
@@ -646,6 +650,9 @@ static uae_u32 uaelib_midi(TrapContext *ctx, uae_u32 op, uae_u32 index, uaecptr 
 
 static uae_u32 uaelib_demux_common(TrapContext *ctx, uae_u32 ARG0, uae_u32 ARG1, uae_u32 ARG2, uae_u32 ARG3, uae_u32 ARG4, uae_u32 ARG5)
 {
+	// Host sessions can still be closed after Native Code has been revoked.
+	if (ARG0 >= 88 && ARG0 <= 92 && !guest_permissions::native_access(currprefs.native_code, changed_prefs.native_code))
+		return ARG0 == 91 || ARG0 == 92 ? static_cast<uae_u32>(-1) : 0;
 	write_log("%ld\n",ARG0);
 	
 	switch (ARG0) {
@@ -703,10 +710,7 @@ static uae_u32 uaelib_demux_common(TrapContext *ctx, uae_u32 ARG0, uae_u32 ARG1,
 			return d0;
 		}
 #ifdef AMIBERRY
-		case 88:
-		if (currprefs.native_code)
-			return emulib_execute_on_host(ctx, ARG1);
-		return 0;
+		case 88: return emulib_execute_on_host(ctx, ARG1);
 		case 89: return uaelib_host_view(ctx, ARG1);
 		
 		case 90: return uaelib_host_open(ctx, ARG1);

@@ -47,8 +47,9 @@ extern TCHAR *restore_string_func(uae_u8 **);
 
 extern void save_path_func (uae_u8 **, const TCHAR*, int type);
 extern void save_path_full_func(uae_u8 **, const TCHAR*, int type);
-extern TCHAR *restore_path_func(uae_u8 **, int type);
-extern TCHAR *restore_path_full_func(uae_u8 **);
+extern void save_media_name(uae_u8 **dst, const TCHAR *path);
+extern const TCHAR *restore_media_key(uae_u8 **src, uae_u8 *end);
+extern bool savestate_media_matches(const TCHAR *configured, const TCHAR *saved, const TCHAR *relative);
 
 #define save_u64(x) save_u64_func(&dst, (x))
 #define save_u32(x) save_u32_func(&dst, (x))
@@ -67,8 +68,6 @@ extern TCHAR *restore_path_full_func(uae_u8 **);
 
 #define save_path(x, p) save_path_func(&dst, (x), p)
 #define save_path_full(x, p) save_path_full_func(&dst, (x), p)
-#define restore_path(p) restore_path_func(&src, p)
-#define restore_path_full() restore_path_full_func(&src)
 
 /* save, restore and initialize routines for Amiga's subsystems */
 
@@ -86,7 +85,7 @@ extern uae_u8 *save_mmu(size_t *, uae_u8 *);
 extern uae_u8 *restore_fpu(uae_u8 *);
 extern uae_u8 *save_fpu(size_t *, uae_u8 *);
 
-extern uae_u8 *restore_disk(int, uae_u8 *);
+extern uae_u8 *restore_disk(int, uae_u8 *, uae_u8 *end);
 extern uae_u8 *save_disk(int, size_t *, uae_u8 *, bool);
 extern uae_u8 *restore_floppy(uae_u8 *src);
 extern uae_u8 *save_floppy(size_t *len, uae_u8 *);
@@ -162,11 +161,10 @@ extern uae_u8 *restore_scsi_device(int wdtype, uae_u8 *src);
 extern uae_u8 *save_scsidev(int num, size_t *len, uae_u8 *dstptr);
 extern uae_u8 *restore_scsidev(uae_u8 *src);
 
-extern uae_u8 *restore_filesys(uae_u8 *src);
+extern uae_u8 *restore_filesys(uae_u8 *src, const TCHAR *relative);
 extern uae_u8 *save_filesys(int num, size_t *len);
 extern uae_u8 *restore_filesys_common(uae_u8 *src);
 extern uae_u8 *save_filesys_common(size_t *len);
-extern uae_u8 *restore_filesys_paths(uae_u8 *src);
 extern uae_u8 *save_filesys_paths(int num, size_t *len);
 extern int save_filesys_cando(void);
 
@@ -176,11 +174,10 @@ extern uae_u8 *restore_gayle_ide(uae_u8 *src);
 extern uae_u8 *save_gayle_ide(int num, size_t *len, uae_u8*);
 
 extern uae_u8 *save_cd(int num, size_t *len);
-extern uae_u8 *restore_cd(int, uae_u8 *src);
+extern uae_u8 *restore_cd(int, uae_u8 *src, uae_u8 *end);
 extern void restore_cd_finish(void);
 
 extern uae_u8 *save_configuration(size_t *len, bool fullconfig);
-extern uae_u8 *restore_configuration(uae_u8 *src);
 extern uae_u8 *save_log(int, size_t *len);
 //extern uae_u8 *restore_log (uae_u8 *src);
 

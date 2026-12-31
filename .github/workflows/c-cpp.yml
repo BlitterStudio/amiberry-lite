@@ -116,6 +116,16 @@ jobs:
           # silently keeps only the hand-written list.
           dpkg-deb -f amiberry-lite_*.deb Depends | grep -E "libc6 \(>= "
 
+      - name: Test guest permissions and media restore
+        if: matrix.codename == 'trixie' && matrix.arch == 'amd64'
+        run: |
+          bash tests/test_guest_permissions.sh
+          bash tests/test_restore_mount.sh
+          apt-get install -y --no-install-recommends libgl1-mesa-dri
+          cmake -B build -DAMIBERRY_HOST_PERMISSION_TESTS=ON
+          cmake --build build -j$(nproc) --target amiberry-lite
+          bash tests/host_permissions/run.sh build/host-permission-tests
+
       - name: Upload artifact
         if: always() && github.ref_type != 'tag'
         uses: actions/upload-artifact@v7

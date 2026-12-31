@@ -30,14 +30,15 @@ ImGui GUI, use [Amiberry](https://github.com/BlitterStudio/amiberry) instead.
 
 ## Downloads
 
-Prebuilt packages are published on the
-[Releases](https://github.com/BlitterStudio/amiberry-lite/releases) page:
+The [Releases](https://github.com/BlitterStudio/amiberry-lite/releases) page
+has `.deb` packages for Debian bullseye, bookworm and trixie on amd64, arm64
+and armhf. Debian-based systems such as Raspberry Pi OS can use them too.
 
-- **Linux**: `.deb` packages for Debian bullseye, bookworm and trixie on amd64,
-  arm64 and armhf. Debian-based systems such as Raspberry Pi OS can use them too.
-- **macOS**: a universal DMG for Apple Silicon and Intel Macs.
+For macOS, download [Amiberry](https://github.com/BlitterStudio/amiberry/releases/latest).
+From 5.9.8 onward, Amiberry-Lite no longer ships a DMG. You can still
+[build Lite from source](#building-from-source) on a Mac.
 
-Each Linux download is a zip holding one `.deb`. Unzip it and install with:
+Each Debian download is a zip holding one `.deb`. Unzip it and install with:
 
 ```bash
 sudo apt install ./amiberry-lite_*.deb

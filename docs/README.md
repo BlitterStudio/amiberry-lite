@@ -38,8 +38,9 @@ instructions, and ask their maintainers for support with those packages.
 
 ### macOS
 
-The Releases page has a universal DMG for Apple Silicon and Intel Macs. Open
-it and drag `Amiberry-Lite` to the Applications folder.
+Download [Amiberry for macOS](https://github.com/BlitterStudio/amiberry/releases/latest)
+for Apple Silicon or Intel Macs. From 5.9.8 onward, Amiberry-Lite is available
+on macOS only as a [source build](#compile-from-source).
 
 ## Documentation
 
